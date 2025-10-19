@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>eCourts Cause List Downloader</title>
+    <style>
+      /* Minimal CSS for readability */
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 900px;
+        margin: 20px auto;
+        line-height: 1.6;
+      }
+      .container {
+        margin-bottom: 30px;
+        border: 1px solid #ccc;
+        padding: 15px;
+        border-radius: 5px;
+        background-color: #f9f9f9;
+      }
+      h2 {
+        border-bottom: 2px solid #eee;
+        padding-bottom: 10px;
+        color: #333;
+      }
+      label {
+        display: block;
+        margin-top: 10px;
+        font-weight: bold;
+      }
+      select,
+      input[type="text"],
+      input[type="date"] {
+        width: 100%;
+        padding: 8px;
+        margin: 5px 0 15px 0;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      button {
+        background-color: #007bff;
+        color: white;
+        padding: 10px 15px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-right: 10px;
+      }
+      button:hover {
+        background-color: #0056b3;
+      }
+      .log-section {
+        margin-top: 30px;
+        padding: 15px;
+        background-color: #f2f2f2;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+      }
+      .log-section h2 {
+        color: #555;
+      }
+      .log-error {
+        color: red;
+        font-weight: bold;
+      }
+      .log-info {
+        color: green;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>eCourts Cause List Downloader</h1>
+
+    <div class="container">
+      <h2>Court Cause List Download</h2>
+      <p>
+        Enter Date & Court Complex (mandatory). If scraping fails, fields will
+        gracefully degrade to input boxes for manual entry.
+      </p>
+
+      <label for="date_input">Cause List Date: (Mandatory)</label>
+      <input type="date" id="date_input" required />
+
+      <div id="state_wrapper">
+        <label for="state_select">State Name:</label>
+        <select
+          id="state_select"
+          onchange="handleDropdownChange('state_select', this.value)"
+        >
+          <option value="">-- Loading States... --</option>
+        </select>
+      </div>
+
+      <div id="district_wrapper">
+        <label for="district_input">District:</label>
+        <input
+          type="text"
+          id="district_input"
+          placeholder="Select a State first"
+          disabled
+        />
+      </div>
+
+      <div id="complex_wrapper">
+        <label for="complex_input">Court Complex: (Mandatory)</label>
+        <input
+          type="text"
+          id="complex_input"
+          placeholder="Select District first"
+          disabled
+        />
+      </div>
+
+      <div id="court_wrapper">
+        <label for="court_input">Specific Court Name: (Optional)</label>
+        <input
+          type="text"
+          id="court_input"
+          placeholder="Select Court Complex first"
+          disabled
+        />
+      </div>
+
+      <label for="case_type_select">Cause List Type:</label>
+      <select id="case_type_select">
+        <option value="Civil">Civil</option>
+        <option value="Criminal">Criminal</option>
+      </select>
+
+      <div id="captcha_wrapper"></div>
+
+      <button onclick="downloadCauseListConditional()">
+        Download Cause List(s)
+      </button>
+    </div>
+
+    <div class="log-section">
+      <h2>Application Logs & Status</h2>
+      <div id="app-logs">Ready.</div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>
