@@ -1,24 +1,21 @@
 document.addEventListener("DOMContentLoaded", (event) => {
   document.getElementById("date_input").valueAsDate = new Date();
 
-  // Initialize global context to store codes needed for cascading POST requests
   window.codeContext = {
     current_state_code: null,
     district_code_map: {},
     complex_code_map: {},
-    court_code_map: {}, // Initialize court_code_map
-    captcha_app_token: null, // Initialize captcha_app_token
+    court_code_map: {},
+    captcha_app_token: null,
   };
 
-  // Track selected district and complex globally
   window.selectedDistrict = null;
   window.selectedComplex = null;
 
   fetchStates();
-  fetchCaptchaFromApi(); // Fetch captcha on page load
+  fetchCaptchaFromApi();
 });
 
-// --- LOGGING FUNCTION ---
 function logMessage(message, isError = false) {
   const logsDiv = document.getElementById("app-logs");
   const timestamp = new Date().toLocaleTimeString();
@@ -28,7 +25,6 @@ function logMessage(message, isError = false) {
   logsDiv.prepend(messageSpan);
 }
 
-// --- Dynamic Input Generation ---
 function createInputField(
   wrapperId,
   elementId,
@@ -109,7 +105,6 @@ function createDropdownField(wrapperId, elementId, labelText, options) {
   return select;
 }
 
-// --- Cascading Change Handlers ---
 function handleInputChange(elementId) {
   const value = document.getElementById(elementId).value;
   const decodedValue = decodeURIComponent(value);
@@ -130,7 +125,6 @@ function handleDropdownChange(elementId, value) {
   }
 }
 
-// --- Data Fetching and Upgrade/Degradation Logic ---
 async function fetchData(field, parentValue) {
   const fieldMap = {
     state: {
@@ -204,7 +198,7 @@ async function fetchData(field, parentValue) {
     jsonBody = {
       state_code: Number(stateCode),
       dist_code: Number(distCode),
-      district_name: districtName, // Pass name for logging on server
+      district_name: districtName,
     };
     fetchOptions = {
       method: "POST",
@@ -295,19 +289,17 @@ async function fetchData(field, parentValue) {
   }
 }
 
-// --- Cascading Fetch Calls (Triggered by user interaction) ---
 function resetDependentFields(currentState) {
   const fieldsToReset = [];
 
   if (currentState === "state_select" || currentState === "state_input") {
     fieldsToReset.push("district", "complex", "court");
-    // Clear stored codes when State changes
     window.codeContext = {
       current_state_code: null,
       district_code_map: {},
       complex_code_map: {},
       court_code_map: {},
-      captcha_app_token: window.codeContext.captcha_app_token, // Preserve captcha token
+      captcha_app_token: window.codeContext.captcha_app_token,
     };
   } else if (
     currentState === "district_select" ||
@@ -346,7 +338,7 @@ function resetDependentFields(currentState) {
       },
     };
     const c = config[field];
-    const isDisabled = field === "district" ? false : true; // Only district is enabled
+    const isDisabled = field === "district" ? false : true;
     createInputField(
       c.wrapperId,
       c.inputId,
@@ -377,7 +369,7 @@ function fetchComplexes(districtValue) {
 }
 
 function fetchCourts(complexValue) {
-  resetDependentFields("complex_select"); // Reset only court field
+  resetDependentFields("complex_select");
   if (
     complexValue &&
     window.codeContext.complex_code_map &&
@@ -387,9 +379,6 @@ function fetchCourts(complexValue) {
   }
 }
 
-
-// --- *** NEW HELPER FUNCTION *** ---
-// This function renders the captcha HTML from the API
 function displayCaptchaHtml(captchaHtml, appToken) {
   let wrapper = document.getElementById("captcha_wrapper");
   if (!wrapper) {
@@ -400,52 +389,43 @@ function displayCaptchaHtml(captchaHtml, appToken) {
     return;
   }
 
-  // Fix relative URLs in div_captcha to absolute URLs
   let fixedHtml = captchaHtml.replace(
     /(src|data|href)=("|')\/(ecourtindia_v6|images|vendor)/g,
     `$1=$2https://services.ecourts.gov.in/$3`
   );
-  // Remove original refresh and play audio buttons
   fixedHtml = fixedHtml.replace(/<a[^>]*refresh[^>]*>.*?<\/a>/gs, "");
   fixedHtml = fixedHtml.replace(
     /<a[^>]*captcha_play_button[^>]*>.*?<\/a>/gs,
     ""
   );
 
-  // Inject only Lucide refresh icon
   const lucideRefresh = `<button id="lucide_refresh_btn" type="button" title="Refresh Captcha" style="background:none;border:none;vertical-align:middle;cursor:pointer;margin-left:8px;display:flex;align-items:center;">\
 <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"black\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-refresh-ccw-icon lucide-refresh-ccw\"><path d=\"M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16\"/><path d=\"M16 16h5v5\"/></svg></button>`;
-  
+
   let tempDiv = document.createElement("div");
   tempDiv.innerHTML = fixedHtml;
   const img = tempDiv.querySelector('img[id^="captcha_image"]');
-  
+
   if (img) {
-    // Wrap image and button in flex container
-    const flexWrap = document.createElement('div');
-    flexWrap.style.display = 'flex';
-    flexWrap.style.alignItems = 'center';
+    const flexWrap = document.createElement("div");
+    flexWrap.style.display = "flex";
+    flexWrap.style.alignItems = "center";
     flexWrap.appendChild(img.cloneNode(true));
     flexWrap.innerHTML += lucideRefresh;
     img.replaceWith(flexWrap);
   }
-  
-  // Add input for captcha entry
+
   tempDiv.innerHTML +=
     '<input id="captcha_input" type="text" placeholder="Enter CAPTCHA" style="margin-top:8px;" />';
-  
-  // Render the new captcha
+
   wrapper.innerHTML = tempDiv.innerHTML;
-  
-  // Store the new app_token
+
   window.codeContext.captcha_app_token = appToken;
-  
-  // Wire up the new Lucide refresh button
+
   const refreshBtn = document.getElementById("lucide_refresh_btn");
   if (refreshBtn) refreshBtn.onclick = window.refreshCaptcha;
 }
 
-// --- CAPTCHA Fetch and Display from Backend Proxy ---
 async function fetchCaptchaFromApi() {
   logMessage("Fetching real captcha from backend proxy...");
   try {
@@ -456,11 +436,15 @@ async function fetchCaptchaFromApi() {
     });
     const data = await res.json();
     if (res.ok && data.div_captcha) {
-      // Use the new helper function to display the captcha
       displayCaptchaHtml(data.div_captcha, data.app_token);
       logMessage("Captcha loaded from backend proxy.");
     } else {
-        logMessage(`Failed to fetch captcha from backend proxy. Server said: ${data.error || 'Unknown error'}`, true);
+      logMessage(
+        `Failed to fetch captcha from backend proxy. Server said: ${
+          data.error || "Unknown error"
+        }`,
+        true
+      );
     }
   } catch (e) {
     logMessage(
@@ -469,16 +453,14 @@ async function fetchCaptchaFromApi() {
     );
   }
 }
-// Provide a global refreshCaptcha function for the captcha refresh button
 window.refreshCaptcha = function () {
   fetchCaptchaFromApi();
 };
 
-// --- Updated Download Function ---
 async function downloadCauseListConditional() {
   const date = document.getElementById("date_input").value;
   const captchaInput = document.getElementById("captcha_input")?.value;
-  
+
   const getValue = (selectId, inputId) => {
     const selectElement = document.getElementById(selectId);
     const inputElement = document.getElementById(inputId);
@@ -490,7 +472,7 @@ async function downloadCauseListConditional() {
   const complex_name = getValue("complex_select", "complex_input");
   const complex_code = window.codeContext.complex_code_map[complex_name];
   const court_name = getValue("court_select", "court_input");
-  const court_no = window.codeContext.court_code_map[court_name]; // Get dynamic code from map
+  const court_no = window.codeContext.court_code_map[court_name];
   const case_type = document.getElementById("case_type_select").value;
   const state_code = window.codeContext.current_state_code;
   const dist_code =
@@ -508,9 +490,9 @@ async function downloadCauseListConditional() {
     .toLocaleDateString("en-GB")
     .split("/")
     .join("-");
-  
+
   const cicri = case_type.toLowerCase() === "criminal" ? "cri" : "civ";
-  
+
   const payload = {
     CL_court_no: court_no,
     causelist_date: formatted_date,
@@ -523,7 +505,7 @@ async function downloadCauseListConditional() {
     cicri: cicri,
     selprevdays: "0",
     ajax_req: "true",
-    app_token: window.codeContext.captcha_app_token || "", // Send token or empty string
+    app_token: window.codeContext.captcha_app_token || "",
   };
 
   try {
@@ -533,14 +515,17 @@ async function downloadCauseListConditional() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    
+
     if (response.ok) {
       const disposition = response.headers.get("Content-Disposition");
       let filename = "causelist_download.pdf";
-      if (disposition && disposition.indexOf('filename=') !== -1) {
-          filename = disposition.split('filename=')[1].split(';')[0].replace(/"/g, "");
+      if (disposition && disposition.indexOf("filename=") !== -1) {
+        filename = disposition
+          .split("filename=")[1]
+          .split(";")[0]
+          .replace(/"/g, "");
       }
-      
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -553,20 +538,22 @@ async function downloadCauseListConditional() {
       a.remove();
       logMessage(`Download successful for ${filename}!`, false);
 
-      // Success! Refresh the captcha for the next download
       fetchCaptchaFromApi();
-
     } else {
       const errorData = await response.json();
       logMessage(
         `Download failed: ${errorData.error || response.statusText}`,
         true
       );
-      
-      // *** THIS IS THE FIX ***
-      // Check if the API sent back a new captcha and display it
-      if (errorData.full_api_response && errorData.full_api_response.div_captcha) {
-        logMessage("Invalid Captcha. Refreshing captcha image automatically...", true);
+
+      if (
+        errorData.full_api_response &&
+        errorData.full_api_response.div_captcha
+      ) {
+        logMessage(
+          "Invalid Captcha. Refreshing captcha image automatically...",
+          true
+        );
         displayCaptchaHtml(
           errorData.full_api_response.div_captcha,
           errorData.full_api_response.app_token

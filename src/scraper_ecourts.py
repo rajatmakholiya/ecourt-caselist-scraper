@@ -8,7 +8,6 @@ from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException, NoSuchElementException, WebDriverException
 
-# --- Logging Configuration ---
 logger = logging.getLogger('ecourts_scraper')
 logger.setLevel(logging.INFO)
 if not logger.handlers:
@@ -16,16 +15,13 @@ if not logger.handlers:
     ch.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
     logger.addHandler(ch)
 
-# --- Configuration ---
 ECOURTS_URL = "https://services.ecourts.gov.in/ecourtindia_v6/"
 CAUSELIST_URL = ECOURTS_URL + "?p=cause_list/"
 DOWNLOAD_DIR = os.path.join(os.getcwd(), 'data')
 if not os.path.exists(DOWNLOAD_DIR):
     os.makedirs(DOWNLOAD_DIR)
 
-WAIT_TIME = 20 # Maximum wait time for elements
-
-# CRITICAL: These IDs are speculative and MUST be verified.
+WAIT_TIME = 20
 ID_MAP = {
     'state': 'state_dropdown', 
     'district': 'district_dropdown',
@@ -36,8 +32,6 @@ ID_MAP = {
 
 
 def get_driver():
-    """Initializes and returns a Selenium WebDriver instance in HEADLESS mode."""
-    # NOTE: This function is still used by download_court_causelist.
     options = webdriver.ChromeOptions()
     options.add_argument('--headless') 
     options.add_argument('--no-sandbox')
@@ -53,17 +47,12 @@ def get_driver():
         return None
 
 def fetch_dropdown_options(field_name, parent_value=None):
-    """
-    DEPRECATED: Fetches options only for Court Name ('court') using Selenium.
-    This function is obsolete now that API calls are used. It will be removed 
-    once the final download logic is confirmed.
-    """
     if field_name not in ['court']:
         return {"error": "Invalid field name for scraper."}
         
     driver = None
     current_id = ID_MAP.get(field_name)
-    parent_id = ID_MAP.get('complex') # Immediate parent is complex
+    parent_id = ID_MAP.get('complex')
 
     try:
         driver = get_driver()
@@ -73,14 +62,12 @@ def fetch_dropdown_options(field_name, parent_value=None):
         logger.info(f"Attempting to scrape {field_name} options with parent: {parent_value}")
         driver.get(CAUSELIST_URL)
 
-        # 1. Dismiss any initial warning/pop-up 
         try:
             WebDriverWait(driver, 5).until(EC.element_to_be_clickable((By.ID, 'ID_OF_OK_BUTTON'))).click() 
             time.sleep(1) 
         except: 
             pass 
 
-        # 2. Select the Complex (parent_value) to populate the Court dropdown
         WebDriverWait(driver, WAIT_TIME).until(
             EC.element_to_be_clickable((By.ID, parent_id))
         )
@@ -90,12 +77,10 @@ def fetch_dropdown_options(field_name, parent_value=None):
         logger.info(f"Selected parent Complex value: {parent_value}.")
         time.sleep(2) 
 
-        # 3. Wait for the target dropdown ('court') to be present/populate
         WebDriverWait(driver, WAIT_TIME).until(
             EC.presence_of_element_located((By.ID, current_id))
         )
 
-        # 4. Scrape options
         select_element = driver.find_element(By.ID, current_id)
         options = [opt.get_attribute('value') for opt in select_element.find_elements(By.TAG_NAME, 'option') if opt.text.strip() not in ('Select', '')]
         
@@ -113,22 +98,12 @@ def fetch_dropdown_options(field_name, parent_value=None):
 
 
 def fetch_all_courts_in_complex(complex_id):
-    """
-    Utility function to fetch all specific court names/IDs within a selected Court Complex ID.
-    Relies on the now-deprecated fetch_dropdown_options. Needs updating for full API use.
-    """
     logger.info(f"Fetching all court IDs for complex: {complex_id}")
-    # NOTE: This call will currently fail/warn because fetch_dropdown_options is obsolete
     result = fetch_dropdown_options('court', complex_id)
     return {"courts": result.get("options", []), "error": result.get("error")}
 
 
 def download_court_causelist(complex_id, court_id, date, case_type='Civil'):
-    """
-    Downloads the cause list PDF for a specific court and date (A2/C4).
-    """
-    # NOTE: This function still uses Selenium and relies on complex_id/court_id values
-    # being the correct codes from the API/UI.
     
     driver = None
     
@@ -140,35 +115,28 @@ def download_court_causelist(complex_id, court_id, date, case_type='Civil'):
         logger.info(f"Initiating single court download for Court: {court_id} on {date}...")
         driver.get(CAUSELIST_URL)
         
-        # 1. Dismiss any initial warning/pop-up 
         try:
             WebDriverWait(driver, 5).until(EC.element_to_be_clickable((By.ID, 'ID_OF_OK_BUTTON'))).click() 
         except: pass
         
-        # 1a. Select Court Complex
         WebDriverWait(driver, WAIT_TIME).until(
             EC.element_to_be_clickable((By.ID, ID_MAP['complex']))
         )
         Select(driver.find_element(By.ID, ID_MAP['complex'])).select_by_value(complex_id)
         time.sleep(1) 
 
-        # 1b. Select Specific Court Name
         WebDriverWait(driver, WAIT_TIME).until(
             EC.element_to_be_clickable((By.ID, ID_MAP['court']))
         )
         Select(driver.find_element(By.ID, ID_MAP['court'])).select_by_value(court_id)
         
-        # 2. Input Date
         driver.find_element(By.ID, ID_MAP['date_input']).send_keys(date)
         
-        # 3. CAPTCHA Handling 
         logger.warning("CAPTCHA step encountered. Proceeding but may fail.")
         
-        # 4. Click Submit Button (Civil/Criminal)
         submit_button = driver.find_element(By.XPATH, f"//button[text()='{case_type}']")
         submit_button.click()
         
-        # 5. Wait for the PDF View or Download Link to appear
         PDF_LINK_XPATH = "//a[contains(@href, '.pdf')]" 
 
         WebDriverWait(driver, WAIT_TIME).until(
@@ -177,8 +145,6 @@ def download_court_causelist(complex_id, court_id, date, case_type='Civil'):
         
         pdf_element = driver.find_element(By.XPATH, PDF_LINK_XPATH)
         pdf_url = pdf_element.get_attribute('href')
-        
-        # 6. Download the PDF content using requests
         if pdf_url:
             response = requests.get(pdf_url, stream=True)
             response.raise_for_status()
@@ -232,7 +198,6 @@ def submit_causelist_request(payload):
             "User-Agent": "Mozilla/5.0"
         }
 
-        # Use data=payload to mimic browser form submission
         response = requests.post(url, data=payload, headers=headers)
 
         if response.headers.get("Content-Type", "").startswith("application/pdf"):
